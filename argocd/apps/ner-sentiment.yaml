@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ner-sentiment
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/whatisgoing-com/whatisgoing-gitops.git
+      targetRevision: main
+      path: charts/app
+      helm:
+        releaseName: ner-sentiment
+        valueFiles:
+          - $values/apps/ner-sentiment/values.yaml
+    - repoURL: https://github.com/whatisgoing-com/whatisgoing-gitops.git
+      targetRevision: main
+      path: apps/ner-sentiment
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: whatisgoing
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

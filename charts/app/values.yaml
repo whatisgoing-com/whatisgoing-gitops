@@ -1,0 +1,28 @@
+replicaCount: 1
+
+image:
+  repository: ""
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8080
+  targetPort: 8080
+
+healthPath: /healthz
+
+env: []
+# - name: FOO
+#   value: bar
+# - name: SECRET_VAL
+#   valueFrom:
+#     secretKeyRef:
+#       name: some-secret
+#       key: some-key
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

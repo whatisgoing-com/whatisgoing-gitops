@@ -1,0 +1,13 @@
+image:
+  repository: harbor.internal.whatisgoing.com/whatisgoing/ui
+  tag: "latest"
+
+service:
+  port: 8081
+  targetPort: 8081
+
+env:
+  - name: UI_PORT
+    value: "8081"
+  - name: CORE_API_URL
+    value: "http://core:8080"

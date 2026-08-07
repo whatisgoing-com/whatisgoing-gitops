@@ -1,0 +1,25 @@
+image:
+  repository: harbor.internal.whatisgoing.com/whatisgoing/core
+  tag: "latest"
+
+service:
+  port: 8080
+  targetPort: 8080
+
+env:
+  - name: CORE_PORT
+    value: "8080"
+  - name: DATABASE_URL
+    valueFrom:
+      secretKeyRef:
+        name: whatisgoing-postgres
+        key: database-url
+  - name: MEILISEARCH_URL
+    value: "http://meilisearch:7700"
+  - name: MEILISEARCH_KEY
+    valueFrom:
+      secretKeyRef:
+        name: whatisgoing-meilisearch
+        key: master-key
+  - name: NER_SENTIMENT_URL
+    value: "http://ner-sentiment:8000"

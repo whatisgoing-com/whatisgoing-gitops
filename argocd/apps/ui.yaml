@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ui
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/whatisgoing-com/whatisgoing-gitops.git
+      targetRevision: main
+      path: charts/app
+      helm:
+        releaseName: ui
+        valueFiles:
+          - $values/apps/ui/values.yaml
+    - repoURL: https://github.com/whatisgoing-com/whatisgoing-gitops.git
+      targetRevision: main
+      path: apps/ui
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: whatisgoing
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

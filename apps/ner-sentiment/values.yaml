@@ -1,0 +1,14 @@
+image:
+  repository: harbor.internal.whatisgoing.com/whatisgoing/ner-sentiment
+  tag: "latest"
+
+service:
+  port: 8000
+  targetPort: 8000
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    memory: 1Gi

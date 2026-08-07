@@ -1,0 +1,9 @@
+expose:
+  type: clusterIP
+
+externalURL: https://harbor.internal.whatisgoing.com
+
+persistence:
+  enabled: true
+
+harborAdminPassword: "changeit-see-SECRETS.md"
