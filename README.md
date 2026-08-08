@@ -11,9 +11,21 @@ GitOps manifests for whatisgoing.com, synced to a single-node k3s cluster by Arg
 - `manifests/postgres/`, `manifests/meilisearch/`, `manifests/cloudflared/`, `manifests/backup/` — plain Kubernetes manifests, no Helm/operator, since v1 doesn't need HA.
 - `apps/harbor/values.yaml` — values for Harbor's official Helm chart (`https://helm.goharbor.io`).
 
-## Bootstrap (once, on a fresh cluster)
+## Bootstrap (once, on a fresh server)
 
-1. Install ArgoCD itself (not managed by this repo — platform bootstrap is a manual/scripted step, same as ArgoCD's own docs recommend).
+`scripts/bootstrap-server.sh` does this in one step: installs k3s, installs ArgoCD, generates the `whatisgoing-postgres`/`whatisgoing-meilisearch` secrets (only if they don't already exist — safe to re-run), and applies `argocd/root-app.yaml`.
+
+```sh
+git clone https://github.com/whatisgoing-com/whatisgoing-gitops.git
+cd whatisgoing-gitops
+sudo ./scripts/bootstrap-server.sh
+```
+
+Meant for a single-node box dedicated to whatisgoing.com, not a shared/already-provisioned cluster. Read the script's header comment before running it. After it finishes, `postgres` and `meilisearch` should go Healthy in ArgoCD on their own; `core`/`ui`/`ner-sentiment`/`harbor`/`cloudflared`/`backup` stay Missing/Degraded until their remaining secrets are applied — see [`SECRETS.md`](./SECRETS.md) and "Known gaps" below.
+
+Equivalent manual steps, if you'd rather run them by hand or the script doesn't fit your setup:
+
+1. Install k3s, then install ArgoCD itself (not managed by this repo — platform bootstrap is a manual/scripted step, same as ArgoCD's own docs recommend).
 2. Apply the secrets in [`SECRETS.md`](./SECRETS.md).
 3. `kubectl apply -f argocd/root-app.yaml`
 4. ArgoCD takes it from there — every `Application` in `argocd/apps/` gets created and synced automatically.
