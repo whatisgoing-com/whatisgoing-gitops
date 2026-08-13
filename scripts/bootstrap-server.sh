@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
 # One-step bootstrap for a fresh Linux server: installs k3s, installs
-# ArgoCD, creates the whatisgoing-postgres/whatisgoing-meilisearch
-# secrets (generating random values if they don't already exist), then
-# applies argocd/root-app.yaml so ArgoCD takes over syncing everything
-# else in argocd/apps/.
+# ArgoCD, applies every secret that doesn't need an external value
+# (whatisgoing-postgres, whatisgoing-meilisearch, harbor-admin-password —
+# via scripts/apply-secrets.sh --auto-only, generating random values if
+# they don't already exist), then applies argocd/root-app.yaml so ArgoCD
+# takes over syncing everything else in argocd/apps/.
 #
 # Intended for a single-node k3s box dedicated to whatisgoing.com — not
 # for a shared or already-provisioned cluster. Run as root (or via sudo)
@@ -18,9 +19,10 @@
 # it will never regenerate/overwrite a secret that already exists.
 #
 # What this script does NOT do (see SECRETS.md and README.md "Known
-# gaps"): Harbor admin password, Cloudflare Tunnel token, and Drone's own
-# secret store are not touched here — those Applications will show
-# unhealthy in ArgoCD until you apply them separately.
+# gaps"): Cloudflare Tunnel token and Backblaze B2 credentials need a
+# real external account, so they're not touched here — run
+# scripts/apply-secrets.sh again without --auto-only once you have them.
+# Drone's own secret store is separate from this cluster entirely.
 
 set -euo pipefail
 
@@ -29,7 +31,6 @@ K3S_VERSION="${K3S_VERSION:-}" # empty = k3s installer's current stable
 SECRETS_OUT_FILE="/root/whatisgoing-generated-secrets.txt"
 
 log() { printf '\n\033[1;32m==>\033[0m %s\n' "$1"; }
-warn() { printf '\033[1;33mWARNING:\033[0m %s\n' "$1" >&2; }
 die() { printf '\033[1;31mERROR:\033[0m %s\n' "$1" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "run as root (sudo ./scripts/bootstrap-server.sh)"
@@ -72,44 +73,14 @@ log "creating namespaces"
 kubectl create namespace whatisgoing --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
 
-# --- 3. postgres/meilisearch secrets ---------------------------------------
-# Only ever create these if missing — never overwrite, so re-running this
-# script can't invalidate an already-running database.
-if kubectl -n whatisgoing get secret whatisgoing-postgres >/dev/null 2>&1; then
-	log "whatisgoing-postgres secret already exists, leaving it alone"
-else
-	log "generating whatisgoing-postgres secret"
-	pg_password=$(openssl rand -hex 20)
-	kubectl -n whatisgoing create secret generic whatisgoing-postgres \
-		--from-literal=username=whatisgoing \
-		--from-literal=password="$pg_password" \
-		--from-literal=database-url="postgres://whatisgoing:${pg_password}@postgres:5432/whatisgoing?sslmode=disable"
-	{
-		echo "whatisgoing-postgres (generated $(date -u +%FT%TZ)):"
-		echo "  username=whatisgoing"
-		echo "  password=$pg_password"
-		echo
-	} >>"$SECRETS_OUT_FILE"
-fi
-
-if kubectl -n whatisgoing get secret whatisgoing-meilisearch >/dev/null 2>&1; then
-	log "whatisgoing-meilisearch secret already exists, leaving it alone"
-else
-	log "generating whatisgoing-meilisearch secret"
-	meili_key=$(openssl rand -hex 20)
-	kubectl -n whatisgoing create secret generic whatisgoing-meilisearch \
-		--from-literal=master-key="$meili_key"
-	{
-		echo "whatisgoing-meilisearch (generated $(date -u +%FT%TZ)):"
-		echo "  master-key=$meili_key"
-		echo
-	} >>"$SECRETS_OUT_FILE"
-fi
-
-if [[ -f "$SECRETS_OUT_FILE" ]]; then
-	chmod 600 "$SECRETS_OUT_FILE"
-	warn "generated secret values were written to $SECRETS_OUT_FILE — copy them into your password manager and delete the file"
-fi
+# --- 3. secrets -------------------------------------------------------------
+# Delegates to apply-secrets.sh (SECRETS.md) for every secret this repo's
+# manifests need. --auto-only limits it here to the ones that don't need
+# an external value (postgres/meilisearch/harbor-admin-password) so an
+# unattended bootstrap run never blocks on a prompt; run
+# scripts/apply-secrets.sh again without the flag once you have a
+# Cloudflare Tunnel token and Backblaze B2 credentials to hand.
+SECRETS_OUT_FILE="$SECRETS_OUT_FILE" "$REPO_ROOT/scripts/apply-secrets.sh" --auto-only
 
 # --- 4. ArgoCD ------------------------------------------------------------
 log "installing ArgoCD $ARGOCD_VERSION"
@@ -132,8 +103,10 @@ Next steps:
       kubectl -n argocd port-forward svc/argocd-server 8080:443
   - Check sync status of everything:
       kubectl -n argocd get applications
-  - postgres and meilisearch should go Healthy on their own. core, ui,
-    ner-sentiment, harbor, cloudflared, and backup will stay Missing/
-    Degraded until you've applied their remaining secrets/config — see
-    SECRETS.md and this repo's README ("Known gaps").
+  - postgres, meilisearch, and harbor should go Healthy on their own.
+    core, ui, ner-sentiment, cloudflared, and backup will stay Missing/
+    Degraded until you've applied their remaining secrets/config (image
+    tags, Cloudflare Tunnel token, B2 credentials) — see
+    scripts/apply-secrets.sh, SECRETS.md, and this repo's README
+    ("Known gaps").
 EOF

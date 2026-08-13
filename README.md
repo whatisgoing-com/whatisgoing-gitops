@@ -10,10 +10,11 @@ GitOps manifests for whatisgoing.com, synced to a single-node k3s cluster by Arg
 - `apps/<service>/values.yaml` — per-service Helm values, including `image.tag`. **Drone bumps `tag` here** (see `scripts/bump-gitops-tag.sh` in the app repo) after every successful build — that commit is what triggers ArgoCD to roll out a new version.
 - `manifests/postgres/`, `manifests/meilisearch/`, `manifests/cloudflared/`, `manifests/backup/` — plain Kubernetes manifests, no Helm/operator, since v1 doesn't need HA.
 - `apps/harbor/values.yaml` — values for Harbor's official Helm chart (`https://helm.goharbor.io`).
+- `scripts/apply-secrets.sh` — applies every secret this repo's manifests need (see [`SECRETS.md`](./SECRETS.md)); `scripts/bootstrap-server.sh` calls it for the ones that don't need an external value.
 
 ## Bootstrap (once, on a fresh server)
 
-`scripts/bootstrap-server.sh` does this in one step: installs k3s, installs ArgoCD, generates the `whatisgoing-postgres`/`whatisgoing-meilisearch` secrets (only if they don't already exist — safe to re-run), and applies `argocd/root-app.yaml`.
+`scripts/bootstrap-server.sh` does this in one step: installs k3s, installs ArgoCD, applies the secrets that don't need an external value (`whatisgoing-postgres`, `whatisgoing-meilisearch`, `harbor-admin-password` — generated if they don't already exist, via `scripts/apply-secrets.sh --auto-only`), and applies `argocd/root-app.yaml`.
 
 ```sh
 git clone https://github.com/whatisgoing-com/whatisgoing-gitops.git
@@ -21,7 +22,7 @@ cd whatisgoing-gitops
 sudo ./scripts/bootstrap-server.sh
 ```
 
-Meant for a single-node box dedicated to whatisgoing.com, not a shared/already-provisioned cluster. Read the script's header comment before running it. After it finishes, `postgres` and `meilisearch` should go Healthy in ArgoCD on their own; `core`/`ui`/`ner-sentiment`/`harbor`/`cloudflared`/`backup` stay Missing/Degraded until their remaining secrets are applied — see [`SECRETS.md`](./SECRETS.md) and "Known gaps" below.
+Meant for a single-node box dedicated to whatisgoing.com, not a shared/already-provisioned cluster. Read the script's header comment before running it. After it finishes, `postgres`/`meilisearch`/`harbor` should go Healthy in ArgoCD on their own; `core`/`ui`/`ner-sentiment`/`cloudflared`/`backup` stay Missing/Degraded until their remaining secrets/config are applied — run `scripts/apply-secrets.sh` again (without `--auto-only`) once you have a Cloudflare Tunnel token and Backblaze B2 credentials, see [`SECRETS.md`](./SECRETS.md) and "Known gaps" below.
 
 Equivalent manual steps, if you'd rather run them by hand or the script doesn't fit your setup:
 
