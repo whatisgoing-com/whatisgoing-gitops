@@ -25,5 +25,18 @@ kubectl -n whatisgoing create secret generic whatisgoing-meilisearch \
   --from-literal=master-key='<generate one>'
 
 kubectl -n whatisgoing create secret generic whatisgoing-cloudflared \
-  --from-literal=tunnel-token='<from the Cloudflare Zero Trust dashboard>'
+  --from-literal=tunnel-token='<from scripts/cloudflared-setup.sh, see below>'
 ```
+
+## Cloudflare Tunnel setup
+
+The tunnel itself, its routing config, and the DNS record for it aren't Helm values — they're created via a runtime call against Cloudflare's API, same reasoning as the Harbor project/robot account below. Run this *before* applying the `whatisgoing-cloudflared` secret above; it's what produces the `tunnel-token` value:
+
+```sh
+CF_API_TOKEN='<API token, Account:Cloudflare Tunnel:Edit + Zone:DNS:Edit>' \
+CF_ACCOUNT_ID='<Cloudflare account ID>' \
+CF_ZONE_ID='<zone ID for whatisgoing.com>' \
+  ./scripts/cloudflared-setup.sh
+```
+
+Creates (or reuses) a tunnel named `whatisgoing`, points its ingress at `http://ui.whatisgoing.svc.cluster.local:8081`, creates/updates a proxied CNAME for `whatisgoing.com`, and prints the tunnel token once at the end — feed that straight into `whatisgoing-cloudflared` via `scripts/apply-secrets.sh`. Safe to re-run: reuses the existing tunnel/DNS record instead of duplicating them.
