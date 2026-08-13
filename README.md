@@ -32,6 +32,6 @@ Equivalent manual steps, if you'd rather run them by hand or the script doesn't 
 
 ## Known gaps (tracked as separate issues on the board)
 
-- `manifests/backup/cronjob.yaml` currently dumps to a local PVC only (14-day retention) — shipping the dump off-node (Backblaze B2 / rclone) is the next increment once a destination is chosen.
+- `manifests/backup/cronjob.yaml` ships nightly `pg_dump` output straight to Backblaze B2 via `rclone rcat` (no local PVC — see `SECRETS.md` for the `whatisgoing-backup` secret it needs) and prunes objects older than 14 days. `scripts/postgres-restore.sh` restores from it, but has never been run against a real B2 bucket — issue #6's "tested at least once" restore criterion is still open until that happens for real.
 - `apps/harbor/values.yaml` is a starting point, not verified against Harbor's current chart schema — check `https://helm.goharbor.io`'s README before the first real sync.
 - Image repository hostnames (`harbor.internal.whatisgoing.com/...`) are placeholders — update once Harbor's actual address is known.
