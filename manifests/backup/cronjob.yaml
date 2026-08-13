@@ -4,30 +4,67 @@ metadata:
   name: postgres-backup
 spec:
   schedule: "0 3 * * *"
+  # bounds how many finished Job objects k3s keeps around; without these,
+  # a Job (and its Pod) accumulates forever, one per night.
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      backoffLimit: 2
       template:
         spec:
           restartPolicy: OnFailure
           containers:
-            - name: pg-dump
-              image: postgres:16-alpine
+            - name: pg-dump-to-b2
+              image: alpine:3.20
+              # No local PVC: pg_dump is piped straight into rclone's
+              # stdin-upload (`rcat`), so the dump never touches this
+              # single node's disk — the whole point of issue #6 ("off-node
+              # storage"), which a local PVC (the original scaffold) can't
+              # satisfy no matter its retention window.
+              #
+              # postgresql16-client + rclone are installed at run time via
+              # apk rather than baked into a custom image — this repo has
+              # no image-build pipeline yet (Harbor/Drone build only the
+              # app services), and a once-a-night job easily affords the
+              # ~10s apk install cost. Revisit if this job's frequency ever
+              # increases.
               command:
                 - sh
                 - -c
-                - >
-                  pg_dump "$DATABASE_URL" | gzip > /backups/whatisgoing-$(date +%Y%m%d-%H%M%S).sql.gz &&
-                  find /backups -name '*.sql.gz' -mtime +14 -delete
+                - |
+                  set -eu
+                  apk add --no-cache postgresql16-client rclone >/dev/null
+                  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+                  pg_dump "$DATABASE_URL" | gzip \
+                    | rclone rcat "b2:${B2_BUCKET}/whatisgoing-${stamp}.sql.gz"
+                  rclone delete "b2:${B2_BUCKET}" --min-age 14d
               env:
                 - name: DATABASE_URL
                   valueFrom:
                     secretKeyRef:
                       name: whatisgoing-postgres
                       key: database-url
-              volumeMounts:
-                - name: backups
-                  mountPath: /backups
-          volumes:
-            - name: backups
-              persistentVolumeClaim:
-                claimName: postgres-backups
+                - name: B2_BUCKET
+                  valueFrom:
+                    secretKeyRef:
+                      name: whatisgoing-backup
+                      key: bucket
+                - name: RCLONE_CONFIG_B2_TYPE
+                  value: b2
+                - name: RCLONE_CONFIG_B2_ACCOUNT
+                  valueFrom:
+                    secretKeyRef:
+                      name: whatisgoing-backup
+                      key: b2-key-id
+                - name: RCLONE_CONFIG_B2_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: whatisgoing-backup
+                      key: b2-application-key
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 256Mi
