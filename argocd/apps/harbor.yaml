@@ -8,7 +8,11 @@ spec:
   sources:
     - repoURL: https://helm.goharbor.io
       chart: harbor
-      targetRevision: "*"
+      # Pinned, not "*" — verified against 1.19.2's actual values schema
+      # (existingSecretAdminPassword, expose.ingress.hosts.core, etc.)
+      # while fixing this app's values.yaml; floating to latest could
+      # silently break on a schema change.
+      targetRevision: 1.19.2
       helm:
         valueFiles:
           - $values/apps/harbor/values.yaml
