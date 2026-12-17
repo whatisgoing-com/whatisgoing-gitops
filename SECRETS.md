@@ -69,6 +69,7 @@ Unlike the secrets above, Harbor's project and CI robot account can't be declare
 ```sh
 HARBOR_URL=https://harbor.internal.whatisgoing.com \
 HARBOR_ADMIN_PASSWORD='<the value generated into harbor-admin-password above>' \
+HARBOR_ADMIN_PASSWORD='<the value you put in harbor-admin-password above>' \
   ./scripts/harbor-setup.sh
 ```
 
