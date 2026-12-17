@@ -1,9 +1,39 @@
+# ClusterIP alone is only reachable inside the cluster — Drone (pushing
+# images) and k3s's own container runtime (pulling them) both need this
+# reachable from outside the pod network, so this goes through k3s's
+# built-in Traefik ingress instead. harbor.internal.whatisgoing.com is
+# meant to resolve only on the LAN (e.g. a local DNS entry pointing at
+# the k3s node) — this registry is never exposed through the public
+# Cloudflare Tunnel (that's scoped to the UI service only, see #4).
 expose:
-  type: clusterIP
+  type: ingress
+  tls:
+    enabled: true
+    # No cert-manager in this cluster (out of scope for v1) — Harbor
+    # generates its own self-signed cert. Docker/containerd on every
+    # client (Drone, k3s nodes) needs to either trust it or be
+    # configured with an insecure-registry exception for this host;
+    # see SECRETS.md.
+    certSource: auto
+  ingress:
+    hosts:
+      core: harbor.internal.whatisgoing.com
 
 externalURL: https://harbor.internal.whatisgoing.com
 
 persistence:
   enabled: true
+  persistentVolumeClaim:
+    # Default is 5Gi — too small for a registry accumulating tags across
+    # 4 services over time. The single-node box has headroom (per #2's
+    # issue body), so give the registry more room upfront rather than
+    # needing an offline PVC resize later.
+    registry:
+      size: 20Gi
 
-harborAdminPassword: "changeit-see-SECRETS.md"
+# Never set harborAdminPassword directly — that would mean committing a
+# real password to git. existingSecretAdminPassword points at a secret
+# applied manually per SECRETS.md instead, same pattern as every other
+# secretKeyRef in this repo.
+existingSecretAdminPassword: harbor-admin-password
+existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
