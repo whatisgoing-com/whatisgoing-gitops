@@ -33,6 +33,9 @@ Equivalent manual steps, if you'd rather run them by hand or the script doesn't 
 
 ## Known gaps (tracked as separate issues on the board)
 
+- `manifests/backup/cronjob.yaml` ships nightly `pg_dump` output straight to Backblaze B2 via `rclone rcat` (no local PVC — see `SECRETS.md` for the `whatisgoing-backup` secret it needs) and prunes objects older than 14 days. `scripts/postgres-restore.sh` restores from it, but has never been run against a real B2 bucket — issue #6's "tested at least once" restore criterion is still open until that happens for real.
+- `apps/harbor/values.yaml` is a starting point, not verified against Harbor's current chart schema — check `https://helm.goharbor.io`'s README before the first real sync.
+- Image repository hostnames (`harbor.internal.whatisgoing.com/...`) are placeholders — update once Harbor's actual address is known.
 - `manifests/backup/cronjob.yaml` currently dumps to a local PVC only (14-day retention) — shipping the dump off-node (Backblaze B2 / rclone) is the next increment once a destination is chosen.
 - `apps/harbor/values.yaml` is pinned to chart `1.19.2` and verified against that version's actual values schema (`existingSecretAdminPassword`, ingress-based `expose`, etc.) — but has never synced against a real cluster. `harbor.internal.whatisgoing.com` needs a real LAN DNS entry pointing at the k3s node once that's set up; see `scripts/harbor-setup.sh` and `SECRETS.md` for the project/robot-account setup that has to happen after Harbor is actually running.
 - Harbor's `expose.tls.certSource: auto` means a self-signed cert — every client pulling/pushing (Drone, k3s's containerd) needs to trust it or be configured with an insecure-registry exception until this is swapped for a real cert.

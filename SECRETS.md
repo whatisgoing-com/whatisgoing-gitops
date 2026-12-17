@@ -22,6 +22,8 @@ export KUBECONFIG=/etc/rancher/k3s/k3s.yaml   # or wherever your kubeconfig for 
 | `whatisgoing-meilisearch` | `whatisgoing` | `master-key` | meilisearch, core |
 | `whatisgoing-cloudflared` | `whatisgoing` | `tunnel-token` | cloudflared |
 | `whatisgoing-backup` | `whatisgoing` | `bucket`, `b2-key-id`, `b2-application-key` | backup (nightly `pg_dump` → Backblaze B2, see `scripts/postgres-restore.sh` to restore) |
+| Harbor admin password | `harbor` | see Harbor chart docs (`harborAdminPassword` in `apps/harbor/values.yaml` is a placeholder — replace before first sync) | harbor |
+| Drone → Harbor push creds | Drone's own secret store, not k8s | `harbor_registry`, `harbor_username`, `harbor_password` | `.drone.yml` in the `whatisgoing` repo |
 | `harbor-admin-password` | `harbor` | `HARBOR_ADMIN_PASSWORD` | harbor (referenced via `existingSecretAdminPassword` in `apps/harbor/values.yaml`) |
 | Drone → Harbor push creds | Drone's own secret store, not k8s | `harbor_registry`, `harbor_username`, `harbor_password` (from a robot account — see below) | `.drone.yml` in the `whatisgoing` repo |
 | Drone → gitops repo write access | Drone's own secret store, not k8s | `gitops_repo_token` (PAT with write access to this repo) | `.drone.yml` bump-gitops-tag step |
